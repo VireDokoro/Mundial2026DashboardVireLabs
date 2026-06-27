@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>MUNDIAL 2026 • LIVE DASHBOARD</title>
+  <meta name="description" content="Dashboard en vivo del Mundial 2026 — calendario, reproductor y seguimiento de partidos.">
+
+  <!-- ===========================================================
+       FAVICON — "VL" generado como SVG inline en Base64
+       No requiere archivo externo; se ve nítido en cualquier tamaño.
+  ============================================================ -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-weight='800' font-size='26' fill='%2300FFA3' text-anchor='middle'%3EVL%3C/text%3E%3C/svg%3E">
+
+  <!-- ===========================================================
+       TAILWIND CSS (CDN) — utilidades de layout y responsive.
+       El diseño visual fino (glass, glow, animaciones) vive en style.css
+  ============================================================ -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tipografías: Space Grotesk (display) + Inter (texto) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- HLS.js — necesario para reproducir streams .m3u8 en navegadores sin soporte nativo -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+
+  <!-- Estilos propios del proyecto -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="bg-[#050505] text-white antialiased overflow-x-hidden">
+
+  <!-- ===========================================================
+       PANTALLA DE CARGA (SPLASH SCREEN)
+       Visible 2-3s al abrir. VireLabs × FIFA26 con efecto glow + líneas.
+  ============================================================ -->
+  <div id="splash-screen" class="splash">
+    <div class="splash-lines" aria-hidden="true"></div>
+    <div class="splash-content">
+      <div class="splash-logo">
+        <span class="splash-vire">VireLabs</span>
+        <span class="splash-x">×</span>
+        <span class="splash-fifa">FIFA26</span>
+      </div>
+      <div class="splash-subtitle">LIVE DASHBOARD</div>
+      <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    </div>
+    <!-- Marca de agua sutil también en pantalla de carga -->
+    <div class="watermark-tile" aria-hidden="true"></div>
+  </div>
+
+  <!-- ===========================================================
+       APP RAÍZ (oculta hasta que termine el splash)
+  ============================================================ -->
+  <div id="app-root" class="app-root">
+
+    <!-- =========================================================
+         HEADER
+    ========================================================== -->
+    <header class="site-header">
+      <div class="header-inner">
+
+        <!-- Marca VireLabs × FIFA26 -->
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <!-- Logo del Mundial: placeholder (sustituye por el oficial si lo tienes con licencia) -->
+            <svg viewBox="0 0 48 48" class="brand-globe">
+              <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M4 24h40M24 4v40M8 12c5 4 27 4 32 0M8 36c5-4 27-4 32 0" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-line1">MUNDIAL 2026</span>
+            <span class="brand-line2">LIVE DASHBOARD</span>
+          </div>
+          <span class="brand-divider" aria-hidden="true">•</span>
+          <span class="brand-vire">VireLabs <span class="brand-vire-x">×</span> FIFA26</span>
+        </div>
+
+        <!-- Reloj, fecha y controles -->
+        <div class="header-controls">
+          <div class="clock-block" aria-live="polite">
+            <span id="header-time" class="clock-time">--:--:--</span>
+            <span id="header-date" class="clock-date">-- --- ----</span>
+          </div>
+
+          <button id="btn-theme" class="icon-btn" type="button" aria-label="Cambiar modo de tema" title="Modo oscuro (preparado)">
+            <svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" fill="currentColor"/></svg>
+          </button>
+
+          <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Pantalla completa" title="Pantalla completa">
+            <svg viewBox="0 0 24 24" class="icon-svg">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         BARRA DE BÚSQUEDA Y FILTROS
+    ========================================================== -->
+    <section class="toolbar">
+      <div class="toolbar-inner">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" class="search-icon" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input id="search-input" type="text" placeholder="Buscar equipo, estadio o grupo…" autocomplete="off" aria-label="Buscar partidos">
+        </div>
+
+        <div id="filter-bar" class="filter-bar" role="tablist" aria-label="Filtrar partidos">
+          <button class="filter-chip is-active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
+          <button class="filter-chip" data-filter="hoy" role="tab" aria-selected="false">Hoy</button>
+          <button class="filter-chip" data-filter="en-directo" role="tab" aria-selected="false">En directo</button>
+          <button class="filter-chip" data-filter="finalizados" role="tab" aria-selected="false">Finalizados</button>
+          <button class="filter-chip" data-filter="proximos" role="tab" aria-selected="false">Próximos</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         LAYOUT PRINCIPAL
+         Desktop: grid 2 columnas (reproductor | partidos)
+         Móvil: una columna (reproductor arriba, partidos debajo)
+    ========================================================== -->
+    <main class="main-layout">
+
+      <!-- ---------- COLUMNA REPRODUCTOR ---------- -->
+      <section class="player-column">
+
+        <div class="player-card">
+          <div class="player-frame">
+            <!-- Video HTML5 / HLS.js. Se usa para .m3u8 y .mp4 -->
+            <video id="video-player" class="player-video" playsinline controls></video>
+
+            <!-- iframe alternativo (para enlaces tipo embed que no son stream directo) -->
+            <iframe id="iframe-player" class="player-iframe hidden" allowfullscreen
+              allow="autoplay; encrypted-media; picture-in-picture" title="Reproductor embebido"></iframe>
+
+            <!-- Overlay "EN VIVO" -->
+            <div id="live-badge" class="live-badge hidden">
+              <span class="live-dot"></span> EN VIVO
+            </div>
+
+            <!-- Marca de agua sobre el reproductor -->
+            <div class="watermark-corner" aria-hidden="true">VireLabs</div>
+          </div>
+
+          <!-- Info del partido activo -->
+          <div class="player-info">
+            <div class="player-info-top">
+              <div class="player-teams">
+                <img id="active-flag-home" class="team-flag" src="" alt="">
+                <span id="active-home" class="team-name">—</span>
+                <span class="vs-divider">vs</span>
+                <span id="active-away" class="team-name">—</span>
+                <img id="active-flag-away" class="team-flag" src="" alt="">
+              </div>
+              <button id="btn-favorite-active" class="fav-btn" type="button" aria-label="Marcar como favorito">
+                <svg viewBox="0 0 24 24" class="fav-icon"><path d="M12 21s-7.5-4.7-10-9.3C.5 8 2 4.5 5.6 4A5 5 0 0 1 12 7a5 5 0 0 1 6.4-3 5.4 5.4 0 0 1 3.6 7.7C19.5 16.3 12 21 12 21Z" fill="currentColor"/></svg>
+              </button>
+            </div>
+
+            <div class="player-info-meta">
+              <span id="active-hora" class="meta-pill">⏱ —</span>
+              <span id="active-estadio" class="meta-pill">📍 —</span>
+              <span id="active-grupo" class="meta-pill">🏆 —</span>
+              <span id="active-estado" class="meta-pill estado-pill">—</span>
+            </div>
+
+            <!-- Contador para el siguiente partido -->
+            <div class="countdown-block">
+              <span class="countdown-label">Próximo partido en</span>
+              <div id="countdown-timer" class="countdown-timer">
+                <span><strong id="cd-days">00</strong>d</span>
+                <span><strong id="cd-hours">00</strong>h</span>
+                <span><strong id="cd-mins">00</strong>m</span>
+                <span><strong id="cd-secs">00</strong>s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------- PANEL LATERAL (en móvil va debajo del reproductor) ---------- -->
+        <aside class="side-panel">
+          <div class="side-card">
+            <h3 class="side-title">Próximo partido</h3>
+            <p id="panel-next-match" class="side-value">—</p>
+          </div>
+          <div class="side-card">
+            <h3 class="side-title">Partidos totales</h3>
+            <p id="panel-total-matches" class="side-value">0</p>
+          </div>
+          <div class="side-card">
+            <h3 class="side-title">En directo ahora</h3>
+            <p id="panel-live-count" class="side-value">0</p>
+          </div>
+          <div class="side-card">
+            <h3 class="side-title">Favoritos</h3>
+            <p id="panel-fav-count" class="side-value">0</p>
+          </div>
+          <!-- Marca de agua del panel lateral -->
+          <div class="watermark-tile" aria-hidden="true"></div>
+        </aside>
+      </section>
+
+      <!-- ---------- COLUMNA DE PARTIDOS ---------- -->
+      <section class="matches-column">
+        <div class="matches-header">
+          <h2 class="matches-title">Round of 32 · Octavos (32 equipos)</h2>
+          <span id="matches-count-label" class="matches-count">0 partidos</span>
+        </div>
+
+        <div id="matches-grid" class="matches-grid">
+          <!-- Las cards de partido se generan dinámicamente vía JS -->
+        </div>
+
+        <!-- Estado vacío (cuando un filtro/búsqueda no devuelve resultados) -->
+        <div id="empty-state" class="empty-state hidden">
+          <p class="empty-title">No se encontraron partidos</p>
+          <p class="empty-subtitle">Prueba con otro equipo, estadio o cambia el filtro activo.</p>
+          <div class="watermark-tile" aria-hidden="true"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         FOOTER
+    ========================================================== -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>© 2026 VireLabs • VireLabs × FIFA26</span>
+        <span class="footer-sep">|</span>
+        <span class="footer-note">Datos del Round of 32 sujetos a confirmación oficial de FIFA</span>
+      </div>
+      <div class="watermark-tile" aria-hidden="true"></div>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
